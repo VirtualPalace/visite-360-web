@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VirtualPalace vue 1 en 360</title>
+<meta name="claude:search" content="Visionneuse panoramique 360 degrés plein écran présentant neuf vues d'un hôtel de maître aménagé en plateau de cinéma, du salon aux appareils anciens. On choisit une vue dans le bandeau du bas, on fait glisser pour regarder autour de soi et on zoome. Visite virtuelle construite avec le lecteur Pannellum.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.css">
+<style>
+:root{color-scheme:light dark}
+html,body{margin:0;height:100%;background:#111;overflow:hidden;font:15px/1.3 system-ui,sans-serif}
+#pano{position:fixed;inset:0}
+header{position:fixed;top:0;left:0;right:0;z-index:5;padding:14px 20px 26px;pointer-events:none;background:linear-gradient(#000a,#0000);color:#fff}
+header b{display:block;font-size:18px;font-weight:600}
+header span{opacity:.85;font-size:13px}
+.pnlm-load-box{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><b id="titre">VirtualPalace · vue 1</b><span id="etat">Ricoh Theta Z1 · photographie Eric Vauthier</span></header>
+<div id="pano"></div>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 16px;background:linear-gradient(#0000,#000b)}
+nav button{flex:none;scroll-snap-align:start;min-height:44px;padding:8px 14px;border:1px solid #fff6;border-radius:6px;background:#0008;color:#fff;font:inherit;cursor:pointer;text-align:left}
+nav button small{display:block;opacity:.75;font-size:12px}
+nav button[aria-current=true]{background:#fff;color:#111;border-color:#fff}
+nav button:focus-visible{outline:2px solid #ffd400;outline-offset:2px}
+</style>
+<nav id="vues" aria-label="Vues de la visite"></nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.js"></script>
+<script>
+{
+  const vues = [
+    ['71','R0016671_v3_nadir.jpg','couleur + nadir effacé'],
+    ['72','R0016672_v3_nadir.jpg','couleur + nadir effacé'],
+    ['75','R0016675_v3_nadir.jpg','couleur + nadir effacé'],
+    ['76','R0016676_v3_nadir.jpg','couleur + nadir effacé'],
+    ['77','R0016677_v3_nadir.jpg','couleur + nadir effacé'],
+    ['78','R0016678_v2_couleur.jpg','couleur · intérieur de l’appareil'],
+    ['79','R0016679_v2_couleur.jpg','couleur · intérieur de l’appareil']
+  ];
+  // Passages : direction mesurée entre vues consécutives (yaw en degrés, 0 = centre de l'image)
+  // [de, vers, yaw aller dans "de", yaw retour dans "vers", mesure fiable ?]
+  const passages = [
+    ['71','72',-178.6,   6.4, true],
+    ['72','75',-168.7,   3.2, true],
+    ['75','76',-179.7,  -2.6, true],
+    ['76','77', 176.2,  -2.1, true],
+    ['77','78',   2.2,-177.5, true],
+    ['78','79',   0.0, 180.0, false]
+  ];
+  const norm = a => ((a + 540) % 360) - 180;
+  const num = id => vues.findIndex(v => v[0] === id) + 1;
+  const scenes = {};
+  vues.forEach(([id, f]) => { scenes['v' + id] = { type: 'equirectangular', panorama: 'pano/' + f, pitch: -5, hfov: 100, hotSpots: [] }; });
+  // liens de chaque vue : [vers, yaw dans la vue, pitch de la flèche, yaw d'arrivée, libellé]
+  const liens = {};
+  vues.forEach(([id]) => liens[id] = []);
+  passages.forEach(([a, b, yA, yB, fiable]) => {
+    liens[a].push([b, yA, fiable ? -22 : -2, norm(yB + 180), 'Avancer · vue ' + num(b)]);
+    liens[b].push([a, yB, -22, norm(yA + 180), 'Revenir · vue ' + num(a)]);
+  });
+  let enMarche = false, courante = '71';
+  const marcher = ([vers, yaw, pitch, arrivee]) => {
+    if (enMarche) return; enMarche = true;
+    // on avance : la vue se tourne vers la direction puis se resserre, puis le panorama suivant s'ouvre en fondu
+    viewer.lookAt(Math.max(pitch, -12), yaw, 45, 650, () => {
+      viewer.loadScene('v' + vers, -5, arrivee, 100);
+    });
+  };
+  Object.entries(liens).forEach(([id, ls]) => {
+    scenes['v' + id].hotSpots = ls.map(l => ({
+      pitch: l[2], yaw: l[1], type: 'info', text: l[4],
+      cssClass: 'pnlm-hotspot pnlm-sprite pnlm-scene',
+      clickHandlerFunc: (e, lien) => marcher(lien), clickHandlerArgs: l
+    }));
+  });
+  const viewer = pannellum.viewer('pano', {
+    default: { firstScene: 'v71', autoLoad: true, sceneFadeDuration: 700 },
+    scenes,
+    strings: { loadingLabel: 'Chargement…' }
+  });
+  const nav = document.getElementById('vues');
+  nav.innerHTML = vues.map(([id, f, etat], i) =>
+    `<button data-id="${id}" aria-current="${i === 0}">Vue ${i + 1}<small>R00166${id} · ${etat}</small></button>`).join('');
+  const maj = id => {
+    const i = vues.findIndex(v => v[0] === id);
+    document.getElementById('titre').textContent = 'VirtualPalace · vue ' + (i + 1);
+    document.getElementById('etat').textContent = 'R00166' + id + ' · ' + vues[i][2] + ' · Ricoh Theta Z1 · photographie Eric Vauthier';
+    nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', b.dataset.id === id));
+  };
+  nav.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (enMarche) return; viewer.loadScene('v' + b.dataset.id); maj(b.dataset.id);
+  });
+  viewer.on('scenechange', sid => { courante = sid.slice(1); maj(courante); });
+  viewer.on('load', () => { enMarche = false; });
+  // téléchargement anticipé : toutes les vues, dans l'ordre du parcours, une à la fois
+  let precharge = false;
+  viewer.on('load', async () => {
+    if (precharge) return; precharge = true;
+    for (const [, f] of vues) {
+      try { const r = await fetch('pano/' + f, { cache: 'force-cache' }); await r.blob(); } catch (e) {}
+    }
+  });
+  // toucher (sans glisser) dans une direction : on marche vers le passage le plus proche dans cette direction
+  const pano = document.getElementById('pano');
+  let depart = null;
+  pano.addEventListener('pointerdown', e => { depart = [e.clientX, e.clientY]; }, true);
+  pano.addEventListener('pointerup', e => {
+    if (!depart || enMarche) return;
+    const bouge = Math.hypot(e.clientX - depart[0], e.clientY - depart[1]); depart = null;
+    if (bouge > 8 || e.target.closest('.pnlm-hotspot, .pnlm-controls-container')) return;
+    const [p, y] = viewer.mouseEventToCoords(e);
+    let choix = null, ecart = 50;
+    liens[courante].forEach(l => { const d = Math.abs(norm(y - l[1])); if (d < ecart) { ecart = d; choix = l; } });
+    if (choix && p < 25) marcher(choix);
+  }, true);
+  addEventListener('keydown', e => {
+    if (e.key !== 'ArrowUp' || enMarche) return;
+    const y = viewer.getYaw();
+    let choix = null, ecart = 60;
+    liens[courante].forEach(l => { const d = Math.abs(norm(y - l[1])); if (d < ecart) { ecart = d; choix = l; } });
+    if (choix) { e.preventDefault(); marcher(choix); }
+  });
+  maj('71');
+}
+</script>
+</body>
+</html>
