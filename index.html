@@ -55,7 +55,7 @@ nav button:focus-visible{outline:2px solid #ffd400;outline-offset:2px}
   const norm = a => ((a + 540) % 360) - 180;
   const num = id => vues.findIndex(v => v[0] === id) + 1;
   const scenes = {};
-  vues.forEach(([id, f]) => { scenes['v' + id] = { type: 'equirectangular', panorama: 'https://raw.githubusercontent.com/VirtualPalace/visite-360-web/main/pano/' + f, pitch: -5, hfov: 100, hotSpots: [] }; });
+  vues.forEach(([id, f]) => { scenes['v' + id] = { type: 'equirectangular', panorama: 'pano/' + f, pitch: -5, hfov: 100, hotSpots: [] }; });
   // liens de chaque vue : [vers, yaw dans la vue, pitch de la flèche, yaw d'arrivée, libellé]
   const liens = {};
   vues.forEach(([id]) => liens[id] = []);
@@ -103,7 +103,7 @@ nav button:focus-visible{outline:2px solid #ffd400;outline-offset:2px}
   viewer.on('load', async () => {
     if (precharge) return; precharge = true;
     for (const [, f] of vues) {
-      try { const r = await fetch('https://raw.githubusercontent.com/VirtualPalace/visite-360-web/main/pano/' + f, { cache: 'force-cache' }); await r.blob(); } catch (e) {}
+      try { const r = await fetch('pano/' + f, { cache: 'force-cache' }); await r.blob(); } catch (e) {}
     }
   });
   // toucher (sans glisser) dans une direction : on marche vers le passage le plus proche dans cette direction
